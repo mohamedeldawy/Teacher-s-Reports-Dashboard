@@ -2,7 +2,7 @@ import React from 'react';
 import { User, CheckCircle2, ChevronRight, Download } from 'lucide-react';
 import { TeacherCourse, LectureReport, TEACHER_REPORT_STATUS_LABELS } from '../types';
 import { hasLectureReport, isArabic } from '../utils/parser';
-import { TeacherAvatar } from './TeacherAvatar';
+import { TeacherAvatar, getTeacherPhotoUrl, isFemaleTeacher } from './TeacherAvatar';
 
 interface TeacherCardsViewProps {
   courses: TeacherCourse[];
@@ -15,34 +15,63 @@ function downloadTeacherHtml(course: TeacherCourse) {
     const entities: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
     return String(value ?? "—").replace(/[&<>"']/g, char => entities[char]);
   };
+  const photoUrl = getTeacherPhotoUrl(course.teacher, course.subject, course.grade);
+  const female = isFemaleTeacher(course.teacher);
+  const fallbackSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="32" fill="' + (female ? '#fce7f3' : '#e0f2fe') + '"/><circle cx="32" cy="27" r="13" fill="#e9b994"/><path d="M8 64c2-15 10-22 24-22s22 7 24 22" fill="' + (female ? '#a78bfa' : '#0f766e') + '"/><path d="M19 25c0-14 7-20 14-20 9 0 14 7 13 19-6-1-10-5-13-9-3 5-8 8-14 10" fill="' + (female ? '#513b35' : '#3c302d') + '"/></svg>';
+  const fallbackImage = 'data:image/svg+xml,' + encodeURIComponent(fallbackSvg);
+  const teacherImage = photoUrl
+    ? '<img class="teacher-photo" src="' + esc(photoUrl) + '" alt="' + esc(course.teacher) + '" onerror="this.onerror=null;this.src=this.dataset.fallback" data-fallback="' + esc(fallbackImage) + '">'
+    : '<img class="teacher-photo" src="' + esc(fallbackImage) + '" alt="' + esc(course.teacher) + '">';
+
+  const previewFor = (rawUrl?: string, label = "Report file"): string => {
+    if (!rawUrl) return '<div class="no-file">No ' + esc(label.toLowerCase()) + ' attached</div>';
+    let previewUrl = rawUrl;
+    const driveMatch = rawUrl.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?.*id=)([a-zA-Z0-9_-]+)/);
+    if (driveMatch) previewUrl = 'https://drive.google.com/file/d/' + driveMatch[1] + '/preview';
+    const cleanUrl = rawUrl.split("?")[0].toLowerCase();
+    const link = '<a class="open-link" href="' + esc(rawUrl) + '" target="_blank" rel="noopener noreferrer">Open original file</a>';
+    if (/\.(png|jpe?g|gif|webp|svg)$/i.test(cleanUrl)) {
+      return '<div class="file-preview image-preview"><img src="' + esc(rawUrl) + '" alt="' + esc(label) + '" loading="lazy"></div>' + link;
+    }
+    if (/\.(mp4|webm|ogg|mov)$/i.test(cleanUrl)) {
+      return '<div class="file-preview"><video controls preload="metadata" src="' + esc(rawUrl) + '"></video></div>' + link;
+    }
+    if (/\.(mp3|wav|m4a|aac)$/i.test(cleanUrl)) {
+      return '<div class="file-preview"><audio controls preload="metadata" src="' + esc(rawUrl) + '"></audio></div>' + link;
+    }
+    return '<div class="file-preview document-preview"><iframe src="' + esc(previewUrl) + '" title="' + esc(label) + '" loading="lazy" allow="autoplay"></iframe></div>' + link;
+  };
+
   const lecturesHtml = Object.values(course.lectures).map(lecture => {
     const reportStatus = lecture.teacherReportStatus
       ? TEACHER_REPORT_STATUS_LABELS[lecture.teacherReportStatus]
       : "Not specified";
-    return `<article class="lecture">
-      <h2>${esc(lecture.lectureId)} <span class="status">${esc(lecture.status)}</span></h2>
-      <p><b>Notes:</b> <span dir="auto">${esc(lecture.note)}</span></p>
-      <p><b>Report URL:</b> ${lecture.fileUrl ? `<a href="${esc(lecture.fileUrl)}">${esc(lecture.fileUrl)}</a>` : "—"}</p>
-      <p><b>Done File:</b> ${lecture.doneFileUrl ? `<a href="${esc(lecture.doneFileUrl)}">${esc(lecture.doneFileUrl)}</a>` : "—"}</p>
-      <p><b>Attention File:</b> ${lecture.attentionFileUrl ? `<a href="${esc(lecture.attentionFileUrl)}">${esc(lecture.attentionFileUrl)}</a>` : "—"}</p>
-      <p><b>Attention Date:</b> ${esc(lecture.attentionDate)}</p><p><b>Sent Date:</b> ${esc(lecture.sentDate)}</p>
-      <p><b>Teacher Report Status:</b> ${esc(reportStatus)}</p><p><b>Timestamp:</b> ${esc(lecture.timestamp)}</p><p><b>Updated By:</b> ${esc(lecture.updatedBy)}</p>
-    </article>`;
+    return '<article class="lecture">' +
+      '<div class="lecture-heading"><h2>' + esc(lecture.lectureId) + '</h2><span class="status">' + esc(lecture.status) + '</span></div>' +
+      '<p><b>Notes:</b> <span dir="auto">' + esc(lecture.note) + '</span></p>' +
+      '<p><b>Teacher Report Status:</b> ' + esc(reportStatus) + '</p><p><b>Sent Date:</b> ' + esc(lecture.sentDate) + '</p>' +
+      '<div class="file-grid">' +
+      '<section class="file-section"><h3>Report File</h3>' + previewFor(lecture.fileUrl, "Report file") + '</section>' +
+      '<section class="file-section"><h3>Completed Report File</h3>' + previewFor(lecture.doneFileUrl, "Completed report file") + '</section>' +
+      '<section class="file-section"><h3>Attention File</h3>' + previewFor(lecture.attentionFileUrl, "Attention file") + '</section>' +
+      '</div><p><b>Attention Date:</b> ' + esc(lecture.attentionDate) + '</p></article>';
   }).join("");
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>${esc(course.teacher)} | Elkheta Teacher's Reports</title>
-  <style>body{font:14px Arial,sans-serif;background:#f1f5f9;color:#0f172a;padding:24px}.header,.info,.lecture{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:18px;margin:14px 0}.header{display:flex;align-items:center;gap:16px}.header img{width:60px;height:60px;object-fit:cover;border-radius:10px}.lectures{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px}.lecture h2{font-size:17px;border-bottom:1px solid #e2e8f0;padding-bottom:8px}.status{float:right;font-size:12px;color:#047857}a{color:#0f766e;overflow-wrap:anywhere}</style></head><body>
-  <header class="header"><img src="https://raw.githubusercontent.com/mohamedeldawy/Teacher-s-Reports-Dashboard/main/public/elkheta-logo.jpg" alt="Elkheta logo"><div><h1>Elkheta Teacher's Reports</h1><p>Teacher Reports Dashboard • Individual Teacher Report</p></div></header>
-  <section class="info"><h2>${esc(course.teacher)}</h2><p><b>Subject:</b> ${esc(course.subject)} | <b>Category:</b> ${esc(course.subjectCategory)} | <b>Grade:</b> ${esc(course.gradeLabel)} (${esc(course.grade)})</p>
-  <p><b>Completion:</b> ${esc(course.completedLectures)} / ${esc(course.totalLectures)} (${esc(course.completionRate)}%)</p><p><b>Section:</b> ${esc(course.rawHeader)} | <b>ID:</b> ${esc(course.id)}</p></section>
-  <h2>All Lecture Details</h2><main class="lectures">${lecturesHtml}</main><footer>Elkheta Teacher's Reports • Generated ${esc(new Date().toLocaleString())}</footer></body></html>`;
+  const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+  '<title>' + esc(course.teacher) + ' | Elkheta Teacher\\'s Reports</title>' +
+  '<style>*{box-sizing:border-box}body{font:14px Arial,sans-serif;background:#f1f5f9;color:#0f172a;padding:24px;margin:0}.page{max-width:1200px;margin:auto}' +
+  '.header,.info,.lecture{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:18px;margin:14px 0}.header{display:flex;align-items:center;gap:16px}.header img.logo{width:60px;height:60px;object-fit:contain}.teacher-photo{width:88px;height:88px;object-fit:cover;border-radius:16px;border:1px solid #e2e8f0}' +
+  '.teacher-heading{display:flex;align-items:center;gap:16px}.lectures{display:grid;grid-template-columns:1fr;gap:12px}.lecture-heading{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e2e8f0}.lecture-heading h2{font-size:18px}.status{font-size:12px;color:#047857;font-weight:bold;text-transform:capitalize}' +
+  '.file-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:14px}.file-section{min-width:0;border:1px solid #e2e8f0;border-radius:10px;padding:10px;background:#f8fafc}.file-section h3{font-size:13px;margin:0 0 8px}.file-preview{height:280px;background:#e2e8f0;border-radius:7px;overflow:hidden}.file-preview iframe{width:100%;height:100%;border:0;background:white}.file-preview img,.file-preview video{width:100%;height:100%;object-fit:contain}.file-preview audio{width:95%;margin:110px 2.5%}.open-link{display:inline-block;margin-top:8px;color:#0f766e;font-size:12px}.no-file{padding:18px;color:#94a3b8;font-size:12px;background:#f1f5f9;border-radius:7px}a{overflow-wrap:anywhere}@media print{body{background:#fff;padding:0}.file-preview{height:240px}.lecture{break-inside:avoid}}</style></head><body><main class="page">' +
+  '<header class="header"><img class="logo" src="https://raw.githubusercontent.com/mohamedeldawy/Teacher-s-Reports-Dashboard/main/public/elkheta-logo.jpg" alt="Elkheta logo"><div><h1>Elkheta Teacher\\'s Reports</h1><p>Teacher Reports Dashboard • Individual Teacher Report</p></div></header>' +
+  '<section class="info"><div class="teacher-heading">' + teacherImage + '<div><h2>' + esc(course.teacher) + '</h2><p><b>Subject:</b> ' + esc(course.subject) + ' | <b>Category:</b> ' + esc(course.subjectCategory) + ' | <b>Grade:</b> ' + esc(course.gradeLabel) + ' (' + esc(course.grade) + ')</p></div></div>' +
+  '<p><b>Completion:</b> ' + esc(course.completedLectures) + ' / ' + esc(course.totalLectures) + ' (' + esc(course.completionRate) + '%)</p><p><b>Section:</b> ' + esc(course.rawHeader) + ' | <b>ID:</b> ' + esc(course.id) + '</p></section>' +
+  '<h2>All Lecture Details</h2><main class="lectures">' + lecturesHtml + '</main><footer>Elkheta Teacher\\'s Reports • Generated ' + esc(new Date().toLocaleString()) + '</footer></main></body></html>';
   const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
   const link = document.createElement("a");
   const safeName = course.teacher.replace(/[^a-z0-9-_ ]/gi, "").trim().replace(/\s+/g, "-") || "Teacher";
-  link.href = url; link.download = `Elkheta-Teacher-Report-${safeName}-${course.grade}.html`;
+  link.href = url; link.download = "Elkheta-Teacher-Report-" + safeName + "-" + course.grade + ".html";
   document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
 }
-
 export const TeacherCardsView: React.FC<TeacherCardsViewProps> = ({
   courses,
   lectureList,
