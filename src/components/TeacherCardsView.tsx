@@ -1,5 +1,5 @@
 import React from 'react';
-import { User, CheckCircle2, ChevronRight } from 'lucide-react';
+import { User, CheckCircle2, ChevronRight, Download } from 'lucide-react';
 import { TeacherCourse, LectureReport, TEACHER_REPORT_STATUS_LABELS } from '../types';
 import { hasLectureReport, isArabic } from '../utils/parser';
 import { TeacherAvatar } from './TeacherAvatar';
@@ -10,7 +10,7 @@ interface TeacherCardsViewProps {
   onSelectLecture: (course: TeacherCourse, lectureId: string) => void;
 }
 
-export const TeacherCardsView: React.FC<TeacherCardsViewProps> = ({
+function downloadTeacherHtml(course: TeacherCourse) { const esc=(v: unknown)=>String(v??'').replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c] as string)); const lectures=Object.values(course.lectures).map(l=>'<article style=\"border:1px solid #ddd;border-radius:12px;padding:16px;margin:12px 0\"><h2>'+esc(l.lectureId)+' — '+esc(l.status)+'</h2><p><b>Notes:</b> '+esc(l.note||'—')+'</p><p><b>Report URL:</b> '+esc(l.fileUrl||'—')+'</p><p><b>Done File:</b> '+esc(l.doneFileUrl||'—')+'</p><p><b>Attention File:</b> '+esc(l.attentionFileUrl||'—')+'</p><p><b>Attention Date:</b> '+esc(l.attentionDate||'—')+'</p><p><b>Sent Date:</b> '+esc(l.sentDate||'—')+'</p><p><b>Teacher Status:</b> '+esc(l.teacherReportStatus?TEACHER_REPORT_STATUS_LABELS[l.teacherReportStatus]:'—')+'</p><p><b>Timestamp:</b> '+esc(l.timestamp||'—')+'</p><p><b>Updated By:</b> '+esc(l.updatedBy||'—')+'</p></article>').join(''); const html='<!doctype html><html><head><meta charset=\"utf-8\"><title>'+esc(course.teacher)+' | Elkheta Teacher\'s Reports</title><style>body{font:14px Arial;background:#f1f5f9;padding:24px;color:#0f172a}.header,.info{background:white;border:1px solid #ddd;border-radius:14px;padding:18px;margin-bottom:16px}.header{display:flex;align-items:center;gap:16px}.header img{width:60px;height:60px;object-fit:cover;border-radius:10px}</style></head><body><header class=\"header\"><img src=\"https://raw.githubusercontent.com/mohamedeldawy/Teacher-s-Reports-Dashboard/main/public/elkheta-logo.jpg\"><div><h1>Elkheta Teacher\'s Reports</h1><p>Teacher Reports Dashboard • Individual Teacher Report</p></div></header><section class=\"info\"><h2>'+esc(course.teacher)+'</h2><p><b>Subject:</b> '+esc(course.subject)+' | <b>Category:</b> '+esc(course.subjectCategory)+' | <b>Grade:</b> '+esc(course.gradeLabel)+' ('+esc(course.grade)+')</p><p><b>Completion:</b> '+esc(course.completedLectures)+' / '+esc(course.totalLectures)+' ('+esc(course.completionRate)+'%)</p><p><b>Section:</b> '+esc(course.rawHeader)+' | <b>ID:</b> '+esc(course.id)+'</p></section><h2>All Lecture Details</h2>'+lectures+'<footer>Elkheta Teacher\'s Reports • '+esc(new Date().toLocaleString())+'</footer></body></html>'; const url=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'})); const a=document.createElement('a');a.href=url;a.download='Elkheta-Teacher-Report-'+course.teacher.replace(/[^a-z0-9-_ ]/gi,'').trim().replace(/\\s+/g,'-')+'-'+course.grade+'.html';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url); }\n\nexport const TeacherCardsView: React.FC<TeacherCardsViewProps> = ({
   courses,
   lectureList,
   onSelectLecture,
@@ -195,7 +195,7 @@ export const TeacherCardsView: React.FC<TeacherCardsViewProps> = ({
                 {course.rawHeader}
               </span>
               <button
-                onClick={() => onSelectLecture(course, courseLectureList[0] || 'L1')}
+                onClick={() => downloadTeacherHtml(course)} title=\"Download all teacher data as an HTML report\"
                 className="text-emerald-700 hover:text-emerald-800 font-semibold inline-flex items-center gap-0.5 cursor-pointer"
               >
                 Inspect <ChevronRight className="w-3.5 h-3.5" />
