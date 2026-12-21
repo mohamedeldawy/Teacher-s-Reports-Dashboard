@@ -228,10 +228,11 @@ export const TeacherCardsView: React.FC<TeacherCardsViewProps> = ({
                 {course.rawHeader}
               </span>
               <button
-                onClick={() => downloadTeacherHtml(course)} title=\"Download all teacher data as an HTML report\"
-                className="text-emerald-700 hover:text-emerald-800 font-semibold inline-flex items-center gap-0.5 cursor-pointer"
+                onClick={() => downloadTeacherHtml(course)}
+                title="Download all teacher data as an HTML report"
+                className="text-emerald-700 hover:text-emerald-800 font-semibold inline-flex items-center gap-1 cursor-pointer"
               >
-                Inspect <ChevronRight className="w-3.5 h-3.5" />
+                <Download className="w-3.5 h-3.5" /> Download HTML
               </button>
             </div>
           </div>
