@@ -19,27 +19,27 @@ function downloadTeacherHtml(course: TeacherCourse) {
     const reportStatus = lecture.teacherReportStatus
       ? TEACHER_REPORT_STATUS_LABELS[lecture.teacherReportStatus]
       : "Not specified";
-    return \`<article class="lecture">
-      <h2>\${esc(lecture.lectureId)} <span class="status">\${esc(lecture.status)}</span></h2>
-      <p><b>Notes:</b> <span dir="auto">\${esc(lecture.note)}</span></p>
-      <p><b>Report URL:</b> \${lecture.fileUrl ? \`<a href="\${esc(lecture.fileUrl)}">\${esc(lecture.fileUrl)}</a>\` : "—"}</p>
-      <p><b>Done File:</b> \${lecture.doneFileUrl ? \`<a href="\${esc(lecture.doneFileUrl)}">\${esc(lecture.doneFileUrl)}</a>\` : "—"}</p>
-      <p><b>Attention File:</b> \${lecture.attentionFileUrl ? \`<a href="\${esc(lecture.attentionFileUrl)}">\${esc(lecture.attentionFileUrl)}</a>\` : "—"}</p>
-      <p><b>Attention Date:</b> \${esc(lecture.attentionDate)}</p><p><b>Sent Date:</b> \${esc(lecture.sentDate)}</p>
-      <p><b>Teacher Report Status:</b> \${esc(reportStatus)}</p><p><b>Timestamp:</b> \${esc(lecture.timestamp)}</p><p><b>Updated By:</b> \${esc(lecture.updatedBy)}</p>
-    </article>\`;
+    return `<article class="lecture">
+      <h2>${esc(lecture.lectureId)} <span class="status">${esc(lecture.status)}</span></h2>
+      <p><b>Notes:</b> <span dir="auto">${esc(lecture.note)}</span></p>
+      <p><b>Report URL:</b> ${lecture.fileUrl ? `<a href="${esc(lecture.fileUrl)}">${esc(lecture.fileUrl)}</a>` : "—"}</p>
+      <p><b>Done File:</b> ${lecture.doneFileUrl ? `<a href="${esc(lecture.doneFileUrl)}">${esc(lecture.doneFileUrl)}</a>` : "—"}</p>
+      <p><b>Attention File:</b> ${lecture.attentionFileUrl ? `<a href="${esc(lecture.attentionFileUrl)}">${esc(lecture.attentionFileUrl)}</a>` : "—"}</p>
+      <p><b>Attention Date:</b> ${esc(lecture.attentionDate)}</p><p><b>Sent Date:</b> ${esc(lecture.sentDate)}</p>
+      <p><b>Teacher Report Status:</b> ${esc(reportStatus)}</p><p><b>Timestamp:</b> ${esc(lecture.timestamp)}</p><p><b>Updated By:</b> ${esc(lecture.updatedBy)}</p>
+    </article>`;
   }).join("");
-  const html = \`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>\${esc(course.teacher)} | Elkheta Teacher's Reports</title>
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>${esc(course.teacher)} | Elkheta Teacher's Reports</title>
   <style>body{font:14px Arial,sans-serif;background:#f1f5f9;color:#0f172a;padding:24px}.header,.info,.lecture{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:18px;margin:14px 0}.header{display:flex;align-items:center;gap:16px}.header img{width:60px;height:60px;object-fit:cover;border-radius:10px}.lectures{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px}.lecture h2{font-size:17px;border-bottom:1px solid #e2e8f0;padding-bottom:8px}.status{float:right;font-size:12px;color:#047857}a{color:#0f766e;overflow-wrap:anywhere}</style></head><body>
   <header class="header"><img src="https://raw.githubusercontent.com/mohamedeldawy/Teacher-s-Reports-Dashboard/main/public/elkheta-logo.jpg" alt="Elkheta logo"><div><h1>Elkheta Teacher's Reports</h1><p>Teacher Reports Dashboard • Individual Teacher Report</p></div></header>
-  <section class="info"><h2>\${esc(course.teacher)}</h2><p><b>Subject:</b> \${esc(course.subject)} | <b>Category:</b> \${esc(course.subjectCategory)} | <b>Grade:</b> \${esc(course.gradeLabel)} (\${esc(course.grade)})</p>
-  <p><b>Completion:</b> \${esc(course.completedLectures)} / \${esc(course.totalLectures)} (\${esc(course.completionRate)}%)</p><p><b>Section:</b> \${esc(course.rawHeader)} | <b>ID:</b> \${esc(course.id)}</p></section>
-  <h2>All Lecture Details</h2><main class="lectures">\${lecturesHtml}</main><footer>Elkheta Teacher's Reports • Generated \${esc(new Date().toLocaleString())}</footer></body></html>\`;
+  <section class="info"><h2>${esc(course.teacher)}</h2><p><b>Subject:</b> ${esc(course.subject)} | <b>Category:</b> ${esc(course.subjectCategory)} | <b>Grade:</b> ${esc(course.gradeLabel)} (${esc(course.grade)})</p>
+  <p><b>Completion:</b> ${esc(course.completedLectures)} / ${esc(course.totalLectures)} (${esc(course.completionRate)}%)</p><p><b>Section:</b> ${esc(course.rawHeader)} | <b>ID:</b> ${esc(course.id)}</p></section>
+  <h2>All Lecture Details</h2><main class="lectures">${lecturesHtml}</main><footer>Elkheta Teacher's Reports • Generated ${esc(new Date().toLocaleString())}</footer></body></html>`;
   const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
   const link = document.createElement("a");
   const safeName = course.teacher.replace(/[^a-z0-9-_ ]/gi, "").trim().replace(/\s+/g, "-") || "Teacher";
-  link.href = url; link.download = \`Elkheta-Teacher-Report-\${safeName}-\${course.grade}.html\`;
+  link.href = url; link.download = `Elkheta-Teacher-Report-${safeName}-${course.grade}.html`;
   document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
 }
 
