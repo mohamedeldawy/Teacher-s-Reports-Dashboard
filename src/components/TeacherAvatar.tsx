@@ -67,6 +67,16 @@ function normalizeName(name: string): string {
     .toLowerCase();
 }
 
+export function getTeacherPhotoUrl(teacherName: string, subject: string, grade: string): string | undefined {
+  const normalizedName = normalizeName(teacherName);
+  if (normalizedName === 'mohamed aly' && subject.toLowerCase().startsWith('math') && grade.toLowerCase() === 'junior 4') return undefined;
+  return TEACHER_PHOTOS[normalizedName];
+}
+
+export function isFemaleTeacher(teacherName: string): boolean {
+  return FEMALE_TEACHERS.has(normalizeName(teacherName));
+}
+
 interface TeacherAvatarProps {
   teacherName: string;
   subject: string;
