@@ -234,6 +234,25 @@ export function getGoogleDrivePreviewUrl(fileUrl: string): string | null {
   }
 }
 
+const SPREADSHEET_FIELD_LABELS = new Set([
+  'lecture', 'lectures', 'teacher', 'teacher name', "teacher's name",
+  'grade', 'date', 'report', 'report file', 'report url', 'report link',
+  'status', 'lecture status', 'subject', 'notes', 'note', 'file',
+  'file url', 'file link', 'url', 'link', 'sent date', 'date sent',
+  'attention', 'attention date', 'attention file', 'attention file url',
+  'done', 'done date', 'done file', 'done file url',
+]);
+
+export function isPlaceholderTeacherLabel(value: string): boolean {
+  const normalized = value
+    .normalize('NFKC')
+    .trim()
+    .toLowerCase()
+    .replace(/[_-]+/g, ' ')
+    .replace(/\\s+/g, ' ');
+  return !normalized || SPREADSHEET_FIELD_LABELS.has(normalized);
+}
+
 function isHeaderRow(cells: string[]): boolean {
   const firstCell = cells[0]?.trim().toLowerCase();
   return firstCell === 'lectures' || firstCell === 'lecture' || firstCell === 'حصة';
@@ -380,7 +399,7 @@ function isTeacherGradeReportHeader(cells: string[]): boolean {
   return getTeacherGradeReportGroupWidth(cells) !== null;
 }
 
-function parseTeacherGradeReportSheet(rows: string[][], groupWidth: number): {
+function parseTeacherGradeReportSheet(rows: string[][]): {
   courses: TeacherCourse[];
   allLectureIds: string[];
 } {
@@ -388,16 +407,30 @@ function parseTeacherGradeReportSheet(rows: string[][], groupWidth: number): {
   const lectureSet = new Set<string>();
   let activeCourses: Array<TeacherCourse | undefined> = [];
   let activeHeaders: string[] = [];
+  let activeGroupWidth: number | null = null;
 
   for (const row of rows) {
-    if (isTeacherGradeReportHeader(row)) {
-      activeCourses = new Array<TeacherCourse | undefined>(row.length / groupWidth);
+    const rowGroupWidth = getTeacherGradeReportGroupWidth(row);
+    if (rowGroupWidth) {
+      activeGroupWidth = rowGroupWidth;
+      activeCourses = new Array<TeacherCourse | undefined>(Math.ceil(row.length / rowGroupWidth));
       activeHeaders = row;
       continue;
     }
 
-    for (let column = 0, group = 0; column < row.length; column += groupWidth, group++) {
-      const columnIndexes = getReportColumnIndexes(activeHeaders, group * groupWidth, groupWidth);
+    // A new Lectures row that does not match the active header format is still a
+    // header row. Never parse its labels (Teacher, Grade, Date, etc.) as data.
+    if (isHeaderRow(row)) {
+      activeGroupWidth = null;
+      activeCourses = [];
+      activeHeaders = [];
+      continue;
+    }
+
+    if (!activeGroupWidth || activeHeaders.length === 0) continue;
+
+    for (let column = 0, group = 0; column < row.length; column += activeGroupWidth, group++) {
+      const columnIndexes = getReportColumnIndexes(activeHeaders, group * activeGroupWidth, activeGroupWidth);
       if (columnIndexes.teacher === undefined || columnIndexes.grade === undefined || columnIndexes.report === undefined) {
         continue;
       }
@@ -412,6 +445,10 @@ function parseTeacherGradeReportSheet(rows: string[][], groupWidth: number): {
       const rawHeader = row[columnIndexes.teacher]?.trim() || previousCourse?.rawHeader || '';
       const grade = row[columnIndexes.grade]?.trim() || previousCourse?.grade || '';
       if (!rawHeader || !grade) continue;
+      if (isPlaceholderTeacherLabel(rawHeader) || isPlaceholderTeacherLabel(grade)) {
+        activeCourses[group] = undefined;
+        continue;
+      }
 
       const courseKey = `${rawHeader.toLowerCase()}::${grade.toLowerCase()}`;
       let course = courseMap.get(courseKey);
@@ -503,9 +540,8 @@ export function parseSpreadsheet(csvRaw: string): {
   }
 
   const rows = rawLines.map(parseCsvLine);
-  const groupWidth = rows.map(getTeacherGradeReportGroupWidth).find(width => width !== null);
-  if (groupWidth) {
-    return parseTeacherGradeReportSheet(rows, groupWidth);
+  if (rows.some(isTeacherGradeReportHeader)) {
+    return parseTeacherGradeReportSheet(rows);
   }
 
   // Find all block starts by matching the header label, not lecture data rows.
@@ -540,7 +576,11 @@ export function parseSpreadsheet(csvRaw: string): {
 
     for (let c = 0; c < headerCells.length; c += 2) {
       const headerText = headerCells[c + 1];
-      if (headerText && headerText.trim().length > 0) {
+      if (
+        headerText &&
+        headerText.trim().length > 0 &&
+        !isPlaceholderTeacherLabel(headerText)
+      ) {
         const meta = parseHeaderCode(headerText);
         columnPairs.push({
           lectureColIdx: c,
