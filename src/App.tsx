@@ -17,6 +17,7 @@ import {
 import {
   getGoogleDrivePreviewUrl,
   hasLectureReport,
+  isPlaceholderTeacherLabel,
   parseSpreadsheet,
   parseSpreadsheetTabs,
   mergeAttentionSheet,
@@ -227,7 +228,8 @@ export default function App() {
             localEdits?: unknown;
           };
           if (Array.isArray(savedData.courses) && Array.isArray(savedData.allLectureIds)) {
-            currentCourses = savedData.courses;
+            // Remove placeholder rows stored by older parser versions (e.g. Teacher, Grade, Date).
+            currentCourses = savedData.courses.filter(course => !isPlaceholderTeacherLabel(course.teacher));
             currentLectureIds = savedData.allLectureIds;
             if (isLocalLectureEdits(savedData.localEdits)) {
               currentEdits = savedData.localEdits;
