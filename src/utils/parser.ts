@@ -249,7 +249,7 @@ export function isPlaceholderTeacherLabel(value: string): boolean {
     .trim()
     .toLowerCase()
     .replace(/[_-]+/g, ' ')
-    .replace(/\\s+/g, ' ');
+    .replace(/\s+/g, ' ');
   return !normalized || SPREADSHEET_FIELD_LABELS.has(normalized);
 }
 
