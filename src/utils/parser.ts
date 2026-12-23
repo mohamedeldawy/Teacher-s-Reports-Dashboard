@@ -250,7 +250,7 @@ export function isPlaceholderTeacherLabel(value: string): boolean {
     .toLowerCase()
     .replace(/[_-]+/g, ' ')
     .replace(/\s+/g, ' ');
-  return !normalized || SPREADSHEET_FIELD_LABELS.has(normalized);
+  // Only exact spreadsheet column labels are placeholders. Blank/unknown values are not enough to discard a real course.\n  return SPREADSHEET_FIELD_LABELS.has(normalized);
 }
 
 function isHeaderRow(cells: string[]): boolean {
