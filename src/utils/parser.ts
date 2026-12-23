@@ -445,7 +445,9 @@ function parseTeacherGradeReportSheet(rows: string[][]): {
       const rawHeader = row[columnIndexes.teacher]?.trim() || previousCourse?.rawHeader || '';
       const grade = row[columnIndexes.grade]?.trim() || previousCourse?.grade || '';
       if (!rawHeader || !grade) continue;
-      if (isPlaceholderTeacherLabel(rawHeader) || isPlaceholderTeacherLabel(grade)) {
+      // Only reject a header label in the Teacher column. Grade/course labels
+      // such as "Old Course" are valid data and must never discard the teacher.
+      if (isPlaceholderTeacherLabel(rawHeader)) {
         activeCourses[group] = undefined;
         continue;
       }
