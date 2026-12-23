@@ -228,8 +228,9 @@ export default function App() {
             localEdits?: unknown;
           };
           if (Array.isArray(savedData.courses) && Array.isArray(savedData.allLectureIds)) {
-            // Remove placeholder rows stored by older parser versions (e.g. Teacher, Grade, Date).
-            currentCourses = savedData.courses.filter(course => !isPlaceholderTeacherLabel(course.teacher));
+            // Keep the complete saved dataset intact; placeholder rows are hidden from the UI,
+            // not deleted from the browser's cached records.
+            currentCourses = savedData.courses;
             currentLectureIds = savedData.allLectureIds;
             if (isLocalLectureEdits(savedData.localEdits)) {
               currentEdits = savedData.localEdits;
@@ -334,6 +335,9 @@ export default function App() {
   // Filtered courses for display
   const filteredCourses = useMemo(() => {
     return courses.filter(c => {
+      // Hide exact spreadsheet header labels without deleting any cached course data.
+      if (isPlaceholderTeacherLabel(c.teacher)) return false;
+
       // 1. Subject filter
       if (filters.subject !== 'all' && c.subjectCategory.toLowerCase() !== filters.subject.toLowerCase()) {
         return false;
