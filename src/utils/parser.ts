@@ -687,13 +687,30 @@ export function parseSpreadsheetTabs(
                 ? { subject: 'Integrated Science', category: 'Integrated Science' }
                 : undefined;
 
+    // The Bachelore tab contains several different subjects rather than one
+    // tab-wide subject. Some sheet exports provide only the teacher's short name,
+    // so recover the known subject from the original course headers.
+    const bacheloreTeacherSubjects: Record<string, { subject: string; category: string }> = {
+      'khalil': { subject: 'History', category: 'History' },
+      'abdullah gibreel': { subject: 'Physics', category: 'Physics' },
+      'elsamady': { subject: 'Math (Arabic)', category: 'Math (Arabic)' },
+      'shady': { subject: 'Math (English)', category: 'Math (English)' },
+    };
+
     for (const lectureId of result.allLectureIds) lectureSet.add(lectureId);
-    courses.push(...result.courses.map(course => ({
-      ...course,
-      id: `${tab.name}::${course.id}`,
-      subject: tabSubject?.subject ?? course.subject,
-      subjectCategory: tabSubject?.category ?? course.subjectCategory,
-    })));
+    courses.push(...result.courses.map(course => {
+      const bacheloreSubject = ['bachelore', 'bachelor'].includes(normalizedTab)
+        ? bacheloreTeacherSubjects[course.teacher.trim().toLowerCase()] ??
+          bacheloreTeacherSubjects[course.rawHeader.trim().toLowerCase()]
+        : undefined;
+      const resolvedSubject = tabSubject ?? bacheloreSubject;
+      return {
+        ...course,
+        id: `${tab.name}::${course.id}`,
+        subject: resolvedSubject?.subject ?? course.subject,
+        subjectCategory: resolvedSubject?.category ?? course.subjectCategory,
+      };
+    }));
   }
 
   const allLectureIds = Array.from(lectureSet).sort(sortLectureIds);
