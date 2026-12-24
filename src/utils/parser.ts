@@ -127,10 +127,17 @@ export function parseHeaderCode(header: string): {
       subject = parts[0];
     }
   } else if (parts.length === 2) {
+    const rawSubj = parts[0].toLowerCase();
     grade = parts[0].toUpperCase();
     teacher = parts[1];
-    subjectCategory = 'General';
-    subject = 'General';
+
+    if (rawSubj === 'hx' || rawSubj.startsWith('hist')) {
+      subjectCategory = 'History';
+      subject = 'History';
+    } else {
+      subjectCategory = 'General';
+      subject = 'General';
+    }
   }
 
   return {
@@ -685,7 +692,9 @@ export function parseSpreadsheetTabs(
               ? { subject: 'Social Studies', category: 'Social Studies' }
               : normalizedTab === 'integrated science'
                 ? { subject: 'Integrated Science', category: 'Integrated Science' }
-                : undefined;
+                : normalizedTab === 'history'
+                  ? { subject: 'History', category: 'History' }
+                  : undefined;
 
     // The Bachelore tab contains several different subjects rather than one
     // tab-wide subject. Some sheet exports provide only the teacher's short name,
@@ -703,7 +712,15 @@ export function parseSpreadsheetTabs(
         ? bacheloreTeacherSubjects[course.teacher.trim().toLowerCase()] ??
           bacheloreTeacherSubjects[course.rawHeader.trim().toLowerCase()]
         : undefined;
-      const resolvedSubject = tabSubject ?? bacheloreSubject;
+      const isHistoryCourse =
+        /^hx(?:-|$)/i.test(course.rawHeader.trim()) ||
+        /^hist(?:ory)?(?:-|$)/i.test(course.rawHeader.trim()) ||
+        course.teacher.trim().toLowerCase() === 'helmy mohamed';
+      // HX is the History subject code and takes precedence over a tab's generic
+      // subject mapping, so Helmy is never classified as General or Social Studies.
+      const resolvedSubject = isHistoryCourse
+        ? { subject: 'History', category: 'History' }
+        : tabSubject ?? bacheloreSubject;
       return {
         ...course,
         id: `${tab.name}::${course.id}`,
