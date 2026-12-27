@@ -680,8 +680,10 @@ export function parseSpreadsheetTabs(
   for (const tab of tabs) {
     const result = parseSpreadsheet(tab.csv);
     const normalizedTab = tab.name.trim().toLowerCase();
-    const tabSubject = normalizedTab === 'science-en'
-      ? { subject: 'Science (English)', category: 'Science (English)' }
+    const tabSubject = normalizedTab === 'english'
+      ? { subject: 'English', category: 'English' }
+      : normalizedTab === 'science-en'
+        ? { subject: 'Science (English)', category: 'Science (English)' }
       : normalizedTab === 'science-ar'
         ? { subject: 'Science (Arabic)', category: 'Science (Arabic)' }
         : normalizedTab === 'math-en'
