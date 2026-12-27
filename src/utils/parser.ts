@@ -265,31 +265,37 @@ function isHeaderRow(cells: string[]): boolean {
   return firstCell === 'lectures' || firstCell === 'lecture' || firstCell === 'حصة';
 }
 
-function getTeacherGradeReportGroupWidth(cells: string[]): number | null {
-  for (const groupWidth of [10, 9, 8, 7, 6, 5, 4]) {
-    if (cells.length < groupWidth || cells.length % groupWidth !== 0) continue;
+function getTeacherGradeReportGroups(cells: string[]): Array<{ start: number; width: number }> {
+  const groups: Array<{ start: number; width: number }> = [];
 
-    let matchesHeader = true;
-    for (let i = 0; i < cells.length; i += groupWidth) {
-      const headers = cells.slice(i, i + groupWidth).map(header => header.trim().toLowerCase());
-      if (headers.every(header => !header)) continue;
+  // Locate every repeated section by its own column labels rather than assuming
+  // the whole sheet row is an exact multiple of one fixed group width.
+  for (let start = 0; start < cells.length; start++) {
+    const firstHeader = cells[start]?.trim().toLowerCase();
+    if (firstHeader !== 'lectures' && firstHeader !== 'lecture') continue;
 
-      const hasRequiredColumns =
-        headers.filter(header => header === 'teacher').length === 1 &&
-        headers.filter(header => header === 'grade').length === 1 &&
-        headers.filter(header => header === 'report').length === 1;
-      const hasLectureColumn = !headers.some(header => header) || !headers[0] || headers[0] === 'lectures' || headers[0] === 'lecture';
+    const searchEnd = Math.min(cells.length, start + 10);
+    let teacherIndex = -1;
+    let gradeIndex = -1;
+    let reportIndex = -1;
 
-      if (!hasRequiredColumns || !hasLectureColumn) {
-        matchesHeader = false;
-        break;
+    for (let index = start + 1; index < searchEnd; index++) {
+      const header = cells[index]?.trim().toLowerCase();
+      if (header === 'teacher' && teacherIndex === -1) {
+        teacherIndex = index;
+      } else if (header === 'grade' && gradeIndex === -1) {
+        gradeIndex = index;
+      } else if (header === 'report' && reportIndex === -1) {
+        reportIndex = index;
       }
     }
 
-    if (matchesHeader) return groupWidth;
+    if (teacherIndex > start && gradeIndex > teacherIndex && reportIndex > gradeIndex) {
+      groups.push({ start, width: reportIndex - start + 1 });
+    }
   }
 
-  return null;
+  return groups;
 }
 
 function getReportColumnIndexes(headers: string[], start: number, groupWidth: number): {
@@ -403,7 +409,7 @@ function parseReportLectureStatus(value: string, hasReport: boolean, hasAttentio
 }
 
 function isTeacherGradeReportHeader(cells: string[]): boolean {
-  return getTeacherGradeReportGroupWidth(cells) !== null;
+  return getTeacherGradeReportGroups(cells).length > 0;
 }
 
 function parseTeacherGradeReportSheet(rows: string[][]): {
@@ -414,13 +420,13 @@ function parseTeacherGradeReportSheet(rows: string[][]): {
   const lectureSet = new Set<string>();
   let activeCourses: Array<TeacherCourse | undefined> = [];
   let activeHeaders: string[] = [];
-  let activeGroupWidth: number | null = null;
+  let activeGroups: Array<{ start: number; width: number }> = [];
 
   for (const row of rows) {
-    const rowGroupWidth = getTeacherGradeReportGroupWidth(row);
-    if (rowGroupWidth) {
-      activeGroupWidth = rowGroupWidth;
-      activeCourses = new Array<TeacherCourse | undefined>(Math.ceil(row.length / rowGroupWidth));
+    const rowGroups = getTeacherGradeReportGroups(row);
+    if (rowGroups.length > 0) {
+      activeGroups = rowGroups;
+      activeCourses = new Array<TeacherCourse | undefined>(rowGroups.length);
       activeHeaders = row;
       continue;
     }
@@ -428,16 +434,17 @@ function parseTeacherGradeReportSheet(rows: string[][]): {
     // A new Lectures row that does not match the active header format is still a
     // header row. Never parse its labels (Teacher, Grade, Date, etc.) as data.
     if (isHeaderRow(row)) {
-      activeGroupWidth = null;
+      activeGroups = [];
       activeCourses = [];
       activeHeaders = [];
       continue;
     }
 
-    if (!activeGroupWidth || activeHeaders.length === 0) continue;
+    if (activeGroups.length === 0 || activeHeaders.length === 0) continue;
 
-    for (let column = 0, group = 0; column < row.length; column += activeGroupWidth, group++) {
-      const columnIndexes = getReportColumnIndexes(activeHeaders, group * activeGroupWidth, activeGroupWidth);
+    for (let group = 0; group < activeGroups.length; group++) {
+      const { start, width } = activeGroups[group];
+      const columnIndexes = getReportColumnIndexes(activeHeaders, start, width);
       if (columnIndexes.teacher === undefined || columnIndexes.grade === undefined || columnIndexes.report === undefined) {
         continue;
       }
