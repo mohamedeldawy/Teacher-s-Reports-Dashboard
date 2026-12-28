@@ -139,7 +139,7 @@ async function fetchCurrentSheetTabs(term: 'T1' | 'T2' | 'BAC'): Promise<Array<{
     .map(sheet => sheet.name)
     .filter(name => name.trim().toLowerCase() !== 'bachelore');
   const sheetNames = term === 'BAC'
-    ? ['Bachelore']
+    ? ['Bachelore', 'Attention-T1']
     : [
         ...subjectTabNames.map(name => `${name}-${term}`),
         `Attention-${term}`,
