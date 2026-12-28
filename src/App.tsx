@@ -548,7 +548,7 @@ export default function App() {
     }
   };
 
-  const syncSheetData = async (preserveLocalEdits: boolean) => {
+  const syncSheetData = async (preserveLocalEdits: boolean, silent = false) => {
     setIsRefreshingSheet(true);
     try {
       const tabs = await fetchCurrentSheetTabs(selectedTerm);
@@ -576,14 +576,26 @@ export default function App() {
         showToast('Sheet synced, but browser storage could not be updated.');
         return;
       }
-      showToast(`Synced ${latestCourses.length} sections from ${tabs.length} sheet tabs.`);
+      if (!silent) showToast(`Synced ${latestCourses.length} sections from ${tabs.length} sheet tabs.`);
     } catch (error) {
       console.error('Could not refresh Google Sheet data:', error);
-      showToast(error instanceof Error ? `Sheet sync failed: ${error.message}` : 'Sheet sync failed.');
+      if (!silent) showToast(error instanceof Error ? `Sheet sync failed: ${error.message}` : 'Sheet sync failed.');
     } finally {
       setIsRefreshingSheet(false);
     }
   };
+
+  // Keep the selected term connected to the published Google Sheet automatically.
+  // Initial load already syncs once; this interval refreshes every 60 seconds.
+  useEffect(() => {
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible' && !isRefreshingSheet) {
+        void syncSheetData(true, true);
+      }
+    }, 60_000);
+
+    return () => window.clearInterval(intervalId);
+  }, [selectedTerm, isRefreshingSheet]);
 
   // Reset to the current published Google Sheet data
   const handleResetData = () => {
