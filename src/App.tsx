@@ -131,8 +131,8 @@ function mergeLocalLectureEdits(
   });
 }
 
-async function fetchCurrentSheetTabs(): Promise<Array<{ name: string; csv: string }>> {
-  const sheetNames = [...INITIAL_SPREADSHEETS.map(sheet => sheet.name), 'Attention'];
+async function fetchCurrentSheetTabs(term: 'T1' | 'T2'): Promise<Array<{ name: string; csv: string }>> {
+  const sheetNames = [term === 'T1' ? 'Teachers-T1' : 'Teachers-T2', 'Attention'];
   return Promise.all(sheetNames.map(async name => {
     const url = new URL(`https://docs.google.com/spreadsheets/d/${GOOGLE_SHEET_ID}/gviz/tq`);
     url.searchParams.set('tqx', 'out:csv');
@@ -157,6 +157,8 @@ function parseCurrentSheetTabs(tabs: Array<{ name: string; csv: string }>) {
 }
 
 export default function App() {
+  const [selectedTerm, setSelectedTerm] = useState<'T1' | 'T2'>('T1');
+  const STORAGE_KEY = `academic_teacher_lecture_reports_v5_${selectedTerm}`;
   const [courses, setCourses] = useState<TeacherCourse[]>([]);
   const [lectureList, setLectureList] = useState<string[]>([]);
   const [localEdits, setLocalEdits] = useState<LocalLectureEdits>({});
@@ -254,7 +256,7 @@ export default function App() {
       setIsRefreshingSheet(true);
 
       try {
-        const tabs = await fetchCurrentSheetTabs();
+        const tabs = await fetchCurrentSheetTabs(selectedTerm);
         const latest = parseCurrentSheetTabs(tabs);
         if (latest.courses.length === 0) {
           throw new Error('No teacher sections were found in the Google Sheet.');
@@ -293,7 +295,7 @@ export default function App() {
     return () => {
       isCurrent = false;
     };
-  }, []);
+  }, [selectedTerm]);
 
   // Available subjects from current dataset
   const availableSubjects = useMemo(() => {
@@ -549,7 +551,7 @@ export default function App() {
   const syncSheetData = async (preserveLocalEdits: boolean) => {
     setIsRefreshingSheet(true);
     try {
-      const tabs = await fetchCurrentSheetTabs();
+      const tabs = await fetchCurrentSheetTabs(selectedTerm);
       const parsed = parseCurrentSheetTabs(tabs);
       if (parsed.courses.length === 0) {
         throw new Error('No teacher sections were found in the Google Sheet.');
@@ -629,6 +631,22 @@ export default function App() {
 
       {/* Main Content Area */}
       <main className="flex-1 w-full px-3 sm:px-5 lg:px-6 py-5">
+        <div className="mb-4 flex flex-wrap items-center justify-end gap-3 rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 shadow-sm">
+          <label htmlFor="semester-selector" className="text-sm font-semibold text-slate-700">Academic Term</label>
+          <select
+            id="semester-selector"
+            value={selectedTerm}
+            onChange={event => {
+              setSelectedTerm(event.target.value as 'T1' | 'T2');
+              setFilters({ subject: 'all', grade: 'all', teacher: 'all', lecture: 'all', status: 'all', teacherReportStatus: 'all', searchQuery: '', viewMode: 'report_matrix' });
+            }}
+            className="min-w-[180px] rounded-xl border border-teal-200 bg-teal-50 px-4 py-2 text-sm font-bold text-teal-900 outline-none focus:ring-2 focus:ring-teal-500"
+          >
+            <option value="T1">T1 — Term 1</option>
+            <option value="T2">T2 — Term 2</option>
+          </select>
+        </div>
+
         {/* KPI & Summary Bar */}
         <StatsBar
           filteredCourses={statsCourses}
