@@ -131,8 +131,12 @@ function mergeLocalLectureEdits(
   });
 }
 
-async function fetchCurrentSheetTabs(term: 'T1' | 'T2'): Promise<Array<{ name: string; csv: string }>> {
-  const sheetNames = [term === 'T1' ? 'Teachers-T1' : 'Teachers-T2', 'Attention'];
+async function fetchCurrentSheetTabs(term: 'T1' | 'T2' | 'BAC'): Promise<Array<{ name: string; csv: string }>> {
+  // Baccalaureate is a single, independent sheet; regular terms have their own
+  // teacher reports and Attention sheet so data never crosses between terms.
+  const sheetNames = term === 'BAC'
+    ? ['Bachelore']
+    : [term === 'T1' ? 'Teachers-T1' : 'Teachers-T2', term === 'T1' ? 'Attention-T1' : 'Attention-T2'];
   return Promise.all(sheetNames.map(async name => {
     const url = new URL(`https://docs.google.com/spreadsheets/d/${GOOGLE_SHEET_ID}/gviz/tq`);
     url.searchParams.set('tqx', 'out:csv');
@@ -147,8 +151,9 @@ async function fetchCurrentSheetTabs(term: 'T1' | 'T2'): Promise<Array<{ name: s
 }
 
 function parseCurrentSheetTabs(tabs: Array<{ name: string; csv: string }>) {
-  const subjectTabs = tabs.filter(tab => tab.name.trim().toLowerCase() !== 'attention');
-  const attentionTab = tabs.find(tab => tab.name.trim().toLowerCase() === 'attention');
+  const isAttentionTab = (name: string) => /^attention(?:[-_ ]?(?:t1|t2))?$/i.test(name.trim());
+  const subjectTabs = tabs.filter(tab => !isAttentionTab(tab.name));
+  const attentionTab = tabs.find(tab => isAttentionTab(tab.name));
   const parsed = parseSpreadsheetTabs(subjectTabs);
   return {
     ...parsed,
@@ -157,7 +162,7 @@ function parseCurrentSheetTabs(tabs: Array<{ name: string; csv: string }>) {
 }
 
 export default function App() {
-  const [selectedTerm, setSelectedTerm] = useState<'T1' | 'T2'>('T1');
+  const [selectedTerm, setSelectedTerm] = useState<'T1' | 'T2' | 'BAC'>('T1');
   const STORAGE_KEY = `academic_teacher_lecture_reports_v5_${selectedTerm}`;
   const [courses, setCourses] = useState<TeacherCourse[]>([]);
   const [lectureList, setLectureList] = useState<string[]>([]);
@@ -644,19 +649,27 @@ export default function App() {
       {/* Main Content Area */}
       <main className="flex-1 w-full px-3 sm:px-5 lg:px-6 py-5">
         <div className="mb-4 flex flex-wrap items-center justify-end gap-3 rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 shadow-sm">
-          <label htmlFor="semester-selector" className="text-sm font-semibold text-slate-700">Academic Term</label>
-          <select
-            id="semester-selector"
-            value={selectedTerm}
-            onChange={event => {
-              setSelectedTerm(event.target.value as 'T1' | 'T2');
-              setFilters({ subject: 'all', grade: 'all', teacher: 'all', lecture: 'all', status: 'all', teacherReportStatus: 'all', searchQuery: '', viewMode: 'report_matrix' });
-            }}
-            className="min-w-[180px] rounded-xl border border-teal-200 bg-teal-50 px-4 py-2 text-sm font-bold text-teal-900 outline-none focus:ring-2 focus:ring-teal-500"
-          >
-            <option value="T1">T1 — Term 1</option>
-            <option value="T2">T2 — Term 2</option>
-          </select>
+          <span className="text-sm font-semibold text-slate-700">ACADEMIC YEAR</span>
+          <div role="group" aria-label="Academic year switch" className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1">
+            {([
+              { value: 'T1', label: 'Term 1' },
+              { value: 'T2', label: 'Term 2' },
+              { value: 'BAC', label: 'Baccalaureate' },
+            ] as const).map(option => (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={selectedTerm === option.value}
+                onClick={() => {
+                  setSelectedTerm(option.value);
+                  setFilters({ subject: 'all', grade: 'all', teacher: 'all', lecture: 'all', status: 'all', teacherReportStatus: 'all', searchQuery: '', viewMode: 'report_matrix' });
+                }}
+                className={`rounded-lg px-4 py-2 text-sm font-bold transition-colors ${selectedTerm === option.value ? 'bg-teal-600 text-white shadow-sm' : 'text-slate-600 hover:bg-white hover:text-slate-900'}`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* KPI & Summary Bar */}
