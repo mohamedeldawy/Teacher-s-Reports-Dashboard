@@ -132,12 +132,19 @@ function mergeLocalLectureEdits(
 }
 
 async function fetchCurrentSheetTabs(term: 'T1' | 'T2' | 'BAC'): Promise<Array<{ name: string; csv: string }>> {
-  // Baccalaureate is a single, independent sheet; regular terms have their own
-  // teacher reports and Attention sheet so data never crosses between terms.
+  // Each subject has its own worksheet for each term (e.g. Science-En-T1,
+  // Science-En-T2). Load the full subject list instead of a single master tab.
+  // Bachelor remains a separate, independent worksheet.
+  const subjectTabNames = INITIAL_SPREADSHEETS
+    .map(sheet => sheet.name)
+    .filter(name => name.trim().toLowerCase() !== 'bachelore');
   const sheetNames = term === 'BAC'
     ? ['Bachelore']
-    : [term === 'T1' ? 'Teachers-T1' : 'Teachers-T2', term === 'T1' ? 'Attention-T1' : 'Attention-T2'];
-  return Promise.all(sheetNames.map(async name => {
+    : [
+        ...subjectTabNames.map(name => `${name}-${term}`),
+        `Attention-${term}`,
+      ];
+  const loadedTabs = await Promise.all(sheetNames.map(async name => {
     const url = new URL(`https://docs.google.com/spreadsheets/d/${GOOGLE_SHEET_ID}/gviz/tq`);
     url.searchParams.set('tqx', 'out:csv');
     url.searchParams.set('sheet', name);
@@ -148,6 +155,7 @@ async function fetchCurrentSheetTabs(term: 'T1' | 'T2' | 'BAC'): Promise<Array<{
     }
     return { name, csv: await response.text() };
   }));
+  return loadedTabs;
 }
 
 function parseCurrentSheetTabs(tabs: Array<{ name: string; csv: string }>) {
@@ -649,12 +657,12 @@ export default function App() {
       {/* Main Content Area */}
       <main className="flex-1 w-full px-3 sm:px-5 lg:px-6 py-5">
         <div className="mb-4 flex flex-wrap items-center justify-end gap-3 rounded-2xl border border-slate-200 bg-white/90 px-4 py-3 shadow-sm">
-          <span className="text-sm font-semibold text-slate-700">ACADEMIC YEAR</span>
+          <span className="text-sm font-semibold text-slate-700">Academic Year</span>
           <div role="group" aria-label="Academic year switch" className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1">
             {([
               { value: 'T1', label: 'Term 1' },
               { value: 'T2', label: 'Term 2' },
-              { value: 'BAC', label: 'Baccalaureate' },
+              { value: 'BAC', label: 'Bachelor' },
             ] as const).map(option => (
               <button
                 key={option.value}
