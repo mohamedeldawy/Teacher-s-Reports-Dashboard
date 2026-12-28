@@ -243,7 +243,7 @@ export default function App() {
         console.error('Could not load saved dashboard data:', error);
       }
 
-      if (currentCourses.length === 0) {
+      if (currentCourses.length === 0 && selectedTerm === 'T1') {
         const fallback = parseSpreadsheetTabs(INITIAL_SPREADSHEETS);
         currentCourses = fallback.courses;
         currentLectureIds = fallback.allLectureIds;
